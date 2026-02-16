@@ -1,0 +1,562 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import TiptapEditor from '@/components/TiptapEditor'
+import { 
+  FiSave,
+  FiEye,
+  FiX,
+  FiCheck,
+  FiTag,
+  FiClock,
+  FiUser,
+  FiBookOpen
+} from 'react-icons/fi'
+
+const categories = [
+  'Family Law',
+  'Corporate Law',
+  'Real Estate',
+  'Criminal Law',
+  'Tax Law',
+  'Business Law',
+  'Employment Law',
+  'Estate Planning'
+]
+
+const popularTags = [
+  'Legal Tips', 'Case Studies', 'Legislation', 'Compliance', 'Contracts',
+  'Business', 'Family', 'Property', 'Tax', 'Employment', 'Startups'
+]
+
+export default function CreateBlogPage() {
+  const router = useRouter()
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [activeTab, setActiveTab] = useState('write') // 'write' or 'preview'
+  
+  const [formData, setFormData] = useState({
+    title: '',
+    content: '',
+    excerpt: '',
+    author: '',
+    category: categories[0],
+    readTime: '5 min read',
+    tags: [],
+    featured: false,
+    image: '📝',
+    published: true,
+    metaTitle: '',
+    metaDescription: ''
+  })
+
+  const [tagInput, setTagInput] = useState('')
+
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target
+    setFormData(prev => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value
+    }))
+  }
+
+  const handleContentChange = (content) => {
+    setFormData(prev => ({
+      ...prev,
+      content
+    }))
+  }
+
+  const handleAddTag = () => {
+    if (tagInput.trim() && !formData.tags.includes(tagInput.trim())) {
+      setFormData(prev => ({
+        ...prev,
+        tags: [...prev.tags, tagInput.trim()]
+      }))
+      setTagInput('')
+    }
+  }
+
+  const handleRemoveTag = (tagToRemove) => {
+    setFormData(prev => ({
+      ...prev,
+      tags: prev.tags.filter(tag => tag !== tagToRemove)
+    }))
+  }
+
+  const handleKeyPress = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      handleAddTag()
+    }
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setLoading(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      // Validation
+      if (!formData.title.trim()) {
+        throw new Error('Title is required')
+      }
+      if (!formData.content.trim() || formData.content === '<p></p>') {
+        throw new Error('Content is required')
+      }
+      if (!formData.excerpt.trim()) {
+        throw new Error('Excerpt is required')
+      }
+      if (formData.excerpt.length > 200) {
+        throw new Error('Excerpt must be less than 200 characters')
+      }
+
+      const response = await fetch('/api/blog', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData)
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        setSuccess('Blog post created successfully!')
+        
+        // Reset form
+        setFormData({
+          title: '',
+          content: '',
+          excerpt: '',
+          author: '',
+          category: categories[0],
+          readTime: '5 min read',
+          tags: [],
+          featured: false,
+          image: '📝',
+          published: true,
+          metaTitle: '',
+          metaDescription: ''
+        })
+        
+        // Redirect to the blog post
+        setTimeout(() => {
+          router.push(`/blog/${data.data.slug}`)
+        }, 1500)
+      } else {
+        throw new Error(data.error || 'Failed to create blog post')
+      }
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-8">
+      <div className="container mx-auto px-4">
+        <div className="max-w-6xl mx-auto">
+          {/* Header */}
+          <div className="mb-8">
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+              Create New Blog Post
+            </h1>
+            <p className="text-gray-600 dark:text-gray-400 mt-2">
+              Share your legal expertise with the community
+            </p>
+          </div>
+
+          {/* Success/Error Messages */}
+          {success && (
+            <div className="mb-6 p-4 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded-lg flex items-center gap-3">
+              <FiCheck className="text-green-600 dark:text-green-400" />
+              <p className="text-green-700 dark:text-green-400">{success}</p>
+            </div>
+          )}
+          
+          {error && (
+            <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg flex items-center gap-3">
+              <FiX className="text-red-600 dark:text-red-400" />
+              <p className="text-red-700 dark:text-red-400">{error}</p>
+            </div>
+          )}
+
+          <div className="flex flex-col lg:flex-row gap-8">
+            {/* Main Form - Left Side */}
+            <div className="lg:w-2/3">
+              {/* Title Input */}
+              <div className="mb-6">
+                <input
+                  type="text"
+                  name="title"
+                  value={formData.title}
+                  onChange={handleChange}
+                  className="w-full px-6 py-4 text-2xl font-bold bg-transparent border-b border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:border-blue-500"
+                  placeholder="Blog post title..."
+                  required
+                />
+              </div>
+
+              {/* Tab Navigation */}
+              <div className="mb-6 border-b border-gray-300 dark:border-gray-600">
+                <div className="flex gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('write')}
+                    className={`pb-3 px-2 font-medium transition-colors ${
+                      activeTab === 'write'
+                        ? 'text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Write
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('preview')}
+                    className={`pb-3 px-2 font-medium transition-colors ${
+                      activeTab === 'preview'
+                        ? 'text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Preview
+                  </button>
+                </div>
+              </div>
+
+              {/* Content Area */}
+              <div className="mb-8">
+                {activeTab === 'write' ? (
+                  <TiptapEditor
+                    content={formData.content}
+                    onChange={handleContentChange}
+                  />
+                ) : (
+                  <div className="border border-gray-300 dark:border-gray-600 rounded-lg p-6 min-h-[400px] bg-white dark:bg-gray-900">
+                    <div 
+                      className="prose dark:prose-invert max-w-none"
+                      dangerouslySetInnerHTML={{ 
+                        __html: formData.content || '<p class="text-gray-500 dark:text-gray-400 italic">Start writing to see preview...</p>' 
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Excerpt */}
+              <div className="mb-8">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+                  Excerpt *
+                  <span className="text-gray-500 dark:text-gray-400 text-xs ml-2">
+                    {formData.excerpt.length}/200 characters
+                  </span>
+                </label>
+                <textarea
+                  name="excerpt"
+                  value={formData.excerpt}
+                  onChange={handleChange}
+                  rows="3"
+                  className="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Brief summary of your article (appears in blog listings)"
+                  required
+                  maxLength={200}
+                />
+              </div>
+            </div>
+
+            {/* Sidebar - Right Side */}
+            <div className="lg:w-1/3">
+              <div className="space-y-6 sticky top-6">
+                {/* Publish Card */}
+                <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow">
+                  <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                    <FiSave />
+                    Publish
+                  </h3>
+                  
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          Status
+                        </label>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          {formData.published ? 'Will be published immediately' : 'Save as draft'}
+                        </p>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          name="published"
+                          checked={formData.published}
+                          onChange={handleChange}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                      </label>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          Featured
+                        </label>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          Show in featured section
+                        </p>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          name="featured"
+                          checked={formData.featured}
+                          onChange={handleChange}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                      </label>
+                    </div>
+
+                    <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+                      <button
+                        type="submit"
+                        onClick={handleSubmit}
+                        disabled={loading}
+                        className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                      >
+                        {loading ? (
+                          <>
+                            <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                            Publishing...
+                          </>
+                        ) : (
+                          <>
+                            <FiEye />
+                            {formData.published ? 'Publish' : 'Save Draft'}
+                          </>
+                        )}
+                      </button>
+                      
+                      <Link
+                        href="/blog"
+                        className="block w-full text-center px-6 py-3 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors mt-3"
+                      >
+                        Cancel
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Author & Category Card */}
+                <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow">
+                  <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                    <FiUser />
+                    Details
+                  </h3>
+                  
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Author *
+                      </label>
+                      <input
+                        type="text"
+                        name="author"
+                        value={formData.author}
+                        onChange={handleChange}
+                        className="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="Your name"
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Category *
+                      </label>
+                      <select
+                        name="category"
+                        value={formData.category}
+                        onChange={handleChange}
+                        className="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        required
+                      >
+                        {categories.map((category) => (
+                          <option key={category} value={category}>
+                            {category}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center gap-2">
+                        <FiClock />
+                        Read Time
+                      </label>
+                      <input
+                        type="text"
+                        name="readTime"
+                        value={formData.readTime}
+                        onChange={handleChange}
+                        className="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="5 min read"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Emoji Icon
+                      </label>
+                      <input
+                        type="text"
+                        name="image"
+                        value={formData.image}
+                        onChange={handleChange}
+                        className="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="📝"
+                        maxLength={2}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Tags Card */}
+                <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow">
+                  <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                    <FiTag />
+                    Tags
+                  </h3>
+                  
+                  <div className="space-y-4">
+                    {/* Add Tag Input */}
+                    <div>
+                      <div className="flex gap-2 mb-3">
+                        <input
+                          type="text"
+                          value={tagInput}
+                          onChange={(e) => setTagInput(e.target.value)}
+                          onKeyPress={handleKeyPress}
+                          className="flex-1 px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          placeholder="Add a tag"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddTag}
+                          className="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                        >
+                          Add
+                        </button>
+                      </div>
+                      
+                      {/* Popular Tags */}
+                      <div className="mb-3">
+                        <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                          Popular tags:
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {popularTags.map((tag) => (
+                            <button
+                              type="button"
+                              key={tag}
+                              onClick={() => {
+                                if (!formData.tags.includes(tag)) {
+                                  setFormData(prev => ({
+                                    ...prev,
+                                    tags: [...prev.tags, tag]
+                                  }))
+                                }
+                              }}
+                              className="px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-full text-sm hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                            >
+                              {tag}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Selected Tags */}
+                    <div>
+                      <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                        Selected tags ({formData.tags.length}):
+                      </p>
+                      {formData.tags.length > 0 ? (
+                        <div className="flex flex-wrap gap-2">
+                          {formData.tags.map((tag) => (
+                            <div
+                              key={tag}
+                              className="flex items-center gap-1 px-3 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-full"
+                            >
+                              <span className="text-sm">{tag}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveTag(tag)}
+                                className="text-blue-400 hover:text-blue-600 text-sm"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-gray-500 dark:text-gray-400 italic text-sm">
+                          No tags added yet
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* SEO Card */}
+                <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow">
+                  <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                    <FiBookOpen />
+                    SEO Settings
+                  </h3>
+                  
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Meta Title
+                      </label>
+                      <input
+                        type="text"
+                        name="metaTitle"
+                        value={formData.metaTitle}
+                        onChange={handleChange}
+                        className="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="Optional - for search engines"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Meta Description
+                      </label>
+                      <textarea
+                        name="metaDescription"
+                        value={formData.metaDescription}
+                        onChange={handleChange}
+                        rows="3"
+                        className="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="Optional - for search engines"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
